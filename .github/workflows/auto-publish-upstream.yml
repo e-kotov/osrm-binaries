@@ -80,7 +80,8 @@ jobs:
             gh workflow run "${TARGET_WORKFLOW}" \
               --repo "${GITHUB_REPOSITORY}" \
               --ref "${TARGET_REF}" \
-              -f "version_tag=${tag}"
+              -f "version_tag=${tag}" \
+              -f "publish_release=true"
           done
 
       - name: Summary

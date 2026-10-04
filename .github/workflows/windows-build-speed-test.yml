@@ -20,8 +20,8 @@ permissions:
   actions: write
 
 env:
-  VCPKG_BINARY_CACHE_DIR: ${{ github.workspace }}\vcpkg-binary-cache
-  VCPKG_ROOT: ${{ github.workspace }}\vcpkg-pinned
+  VCPKG_BINARY_CACHE_DIR: ${{ github.workspace }}/vcpkg-binary-cache
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg-pinned
   VCPKG_COMMIT: 42e4e33e1505c9f47b58c21e0f557c1571b751ee
 
 jobs:
@@ -93,7 +93,53 @@ jobs:
           ref: ${{ inputs.version_tag }}
           path: "osrm-backend"
 
+      - name: Setup manifest vcpkg
+        id: manifest-vcpkg
+        shell: pwsh
+        run: |
+          $start = Get-Date
+          $manifestRoot = Join-Path $env:GITHUB_WORKSPACE "osrm-backend"
+          $manifestFile = Join-Path $manifestRoot "vcpkg.json"
+          "enabled=false" >> $env:GITHUB_OUTPUT
+          "baseline=" >> $env:GITHUB_OUTPUT
+          "triplet=" >> $env:GITHUB_OUTPUT
+          if (!(Test-Path $manifestFile)) {
+            Write-Host "No vcpkg.json manifest found; using legacy dependencies."
+          } else {
+            $configFile = Join-Path $manifestRoot "vcpkg-configuration.json"
+            if (!(Test-Path $configFile)) {
+              throw "vcpkg.json found but vcpkg-configuration.json is missing in osrm-backend"
+            }
+            $configuration = Get-Content -Raw $configFile | ConvertFrom-Json
+            if ($null -eq $configuration.'default-registry' -or [string]::IsNullOrWhiteSpace($configuration.'default-registry'.baseline)) {
+              throw "vcpkg-configuration.json has no default-registry.baseline entry"
+            }
+            $baseline = $configuration.'default-registry'.baseline
+            $triplet = "x64-windows-static-md"
+            if (!(Test-Path (Join-Path $env:VCPKG_ROOT ".git"))) {
+              git clone https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+              if ($LASTEXITCODE -ne 0) { throw "git clone of microsoft/vcpkg failed" }
+            }
+            Set-Location $env:VCPKG_ROOT
+            git checkout "$baseline"
+            if ($LASTEXITCODE -ne 0) { throw "git checkout of vcpkg baseline $baseline failed" }
+            .\bootstrap-vcpkg.bat -disableMetrics
+            if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed" }
+            $vcpkgBinary = Join-Path $env:VCPKG_ROOT "vcpkg.exe"
+            if (!(Test-Path $vcpkgBinary)) { throw "vcpkg binary not found at $vcpkgBinary after bootstrap" }
+            "VCPKG_ROOT=$env:VCPKG_ROOT" >> $env:GITHUB_ENV
+            "VCPKG_INSTALLATION_ROOT=$env:VCPKG_ROOT" >> $env:GITHUB_ENV
+            "VCPKG_MANIFEST_DIR=$manifestRoot" >> $env:GITHUB_ENV
+            "VCPKG_TARGET_TRIPLET=$triplet" >> $env:GITHUB_ENV
+            "enabled=true" >> $env:GITHUB_OUTPUT
+            "baseline=$baseline" >> $env:GITHUB_OUTPUT
+            "triplet=$triplet" >> $env:GITHUB_OUTPUT
+          }
+          $elapsed = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
+          Add-Content -Path "$env:GITHUB_WORKSPACE\timings\${{ matrix.variant }}.md" -Value "| setup manifest vcpkg | $elapsed |"
+
       - name: Setup pinned vcpkg
+        if: steps.manifest-vcpkg.outputs.enabled != 'true'
         shell: pwsh
         run: |
           $start = Get-Date
@@ -115,30 +161,72 @@ jobs:
         id: vcpkg-cache-key
         shell: pwsh
         run: |
+          $manifestRoot = Join-Path $env:GITHUB_WORKSPACE "osrm-backend"
           cd "$env:VCPKG_ROOT"
           $vcpkgHead = git rev-parse HEAD
-          $luaCommit = ""
-          $lines = git log --oneline -- ports/lua
-          foreach ($line in $lines) {
-            if ($line -match "5\.4") {
-              $luaCommit = $line.Split()[0]
-              break
+          if ("${{ steps.manifest-vcpkg.outputs.enabled }}" -eq "true") {
+            $triplet = "${{ steps.manifest-vcpkg.outputs.triplet }}"
+            $hashInput = "vcpkg_head:$vcpkgHead`n"
+            $hashInput += "triplet:$triplet`n"
+            $manifestFiles = @(
+              (Join-Path $manifestRoot "vcpkg.json"),
+              (Join-Path $manifestRoot "vcpkg-configuration.json")
+            ) | Where-Object { Test-Path $_ }
+            foreach ($file in ($manifestFiles | Sort-Object)) {
+              $hashInput += "$(Split-Path -Leaf $file)`n"
+              $hashInput += Get-Content -Raw $file
+              $hashInput += "`n"
             }
-          }
-          if (!$luaCommit) {
-            $luaCommit = "none"
+            $configuration = Get-Content -Raw (Join-Path $manifestRoot "vcpkg-configuration.json") | ConvertFrom-Json
+            foreach ($overlayPort in @($configuration.'overlay-ports')) {
+              if ([string]::IsNullOrWhiteSpace($overlayPort)) {
+                continue
+              }
+              $overlayPortDir = if ([System.IO.Path]::IsPathRooted($overlayPort)) { $overlayPort } else { Join-Path $manifestRoot $overlayPort }
+              if (!(Test-Path -Path $overlayPortDir -PathType Container)) {
+                throw "Configured vcpkg overlay port directory does not exist: $overlayPortDir"
+              }
+              $hashInput += "overlay-dir:$overlayPort`n"
+              foreach ($file in (Get-ChildItem -Path $overlayPortDir -Recurse -File | Sort-Object FullName)) {
+                $hashInput += "overlay:$($file.FullName)`n"
+                $hashInput += Get-Content -Raw $file
+                $hashInput += "`n"
+              }
+            }
+            $sha256 = [System.Security.Cryptography.SHA256]::Create()
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($hashInput)
+            $manifestHash = [BitConverter]::ToString($sha256.ComputeHash($bytes)).Replace("-", "").ToLowerInvariant()
+            $luaCommit = "manifest"
+          } else {
+            $triplet = "x64-windows"
+            $luaCommit = ""
+            $lines = git log --oneline -- ports/lua
+            foreach ($line in $lines) {
+              if ($line -match "5\.4") {
+                $luaCommit = $line.Split()[0]
+                break
+              }
+            }
+            if (!$luaCommit) {
+              $luaCommit = "none"
+            }
+            $manifestHash = "no-manifest"
           }
           "vcpkg_head=$vcpkgHead" >> $env:GITHUB_OUTPUT
           "lua_port_commit=$luaCommit" >> $env:GITHUB_OUTPUT
+          "manifest_hash=$manifestHash" >> $env:GITHUB_OUTPUT
+          "triplet=$triplet" >> $env:GITHUB_OUTPUT
 
       - name: Restore vcpkg binary cache
         if: matrix.use_vcpkg_binary_cache == 'true'
         uses: actions/cache@v4
         with:
           path: ${{ env.VCPKG_BINARY_CACHE_DIR }}
-          key: windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-${{ steps.vcpkg-cache-key.outputs.lua_port_commit }}-x64-windows-osrm-deps-v1
+          key: windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-${{ steps.vcpkg-cache-key.outputs.lua_port_commit }}-${{ steps.vcpkg-cache-key.outputs.manifest_hash }}-${{ steps.vcpkg-cache-key.outputs.triplet }}-osrm-deps-v3
           restore-keys: |
-            windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-${{ steps.vcpkg-cache-key.outputs.lua_port_commit }}-x64-windows-
+            windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-${{ steps.vcpkg-cache-key.outputs.lua_port_commit }}-${{ steps.vcpkg-cache-key.outputs.manifest_hash }}-${{ steps.vcpkg-cache-key.outputs.triplet }}-
+            windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-${{ steps.vcpkg-cache-key.outputs.lua_port_commit }}-${{ steps.vcpkg-cache-key.outputs.manifest_hash }}-
+            windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-${{ steps.vcpkg-cache-key.outputs.lua_port_commit }}-
             windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-
 
       - name: Configure vcpkg binary cache
@@ -160,7 +248,29 @@ jobs:
           $elapsed = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
           Add-Content -Path "timings/${{ matrix.variant }}.md" -Value "| install ninja | $elapsed |"
 
+      - name: Install vcpkg manifest dependencies
+        if: steps.manifest-vcpkg.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $start = Get-Date
+          $manifestRoot = Join-Path $env:GITHUB_WORKSPACE "osrm-backend"
+          $installRoot = Join-Path $manifestRoot "build/vcpkg_installed"
+          New-Item -ItemType Directory -Force -Path (Join-Path $manifestRoot "build") | Out-Null
+          $vcpkgArgs = @(
+            "install",
+            "--triplet", "${{ steps.manifest-vcpkg.outputs.triplet }}",
+            "--x-manifest-root", $manifestRoot,
+            "--x-install-root", $installRoot
+          )
+          & "$env:VCPKG_ROOT\vcpkg.exe" $vcpkgArgs
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          $elapsed = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
+          Add-Content -Path "$env:GITHUB_WORKSPACE\timings\${{ matrix.variant }}.md" -Value "| vcpkg install (manifest) | $elapsed |"
+
       - name: Patch OSRM Source (Windows)
+        if: steps.manifest-vcpkg.outputs.enabled != 'true'
         shell: pwsh
         run: |
           $start = Get-Date
@@ -217,7 +327,8 @@ jobs:
           $elapsed = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
           Add-Content -Path "timings/${{ matrix.variant }}.md" -Value "| patch source | $elapsed |"
 
-      - name: Install Dependencies (Windows)
+      - name: Install Dependencies (Windows, legacy)
+        if: steps.manifest-vcpkg.outputs.enabled != 'true'
         shell: pwsh
         run: |
           $start = Get-Date
@@ -248,12 +359,13 @@ jobs:
           cd osrm-backend
           New-Item -ItemType Directory -Force -Path "build" | Out-Null
           cd build
+          $triplet = if ("${{ steps.manifest-vcpkg.outputs.enabled }}" -eq "true") { "${{ steps.manifest-vcpkg.outputs.triplet }}" } else { "x64-windows" }
           $commonArgs = @(
             "..",
             "-DCMAKE_BUILD_TYPE=Release",
             "-DENABLE_NODE_BINDINGS=Off",
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake",
-            "-DVCPKG_TARGET_TRIPLET=x64-windows"
+            "-DVCPKG_TARGET_TRIPLET=$triplet"
           )
           if ("${{ matrix.use_ninja }}" -eq "true") {
             $vsdev = "${env:ProgramFiles}\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat"
@@ -266,7 +378,7 @@ jobs:
             if (!(Test-Path $vsdev)) {
               throw "Could not find VsDevCmd.bat for Ninja/MSVC build"
             }
-            $cmakeConfigure = "cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_NODE_BINDINGS=Off -DCMAKE_TOOLCHAIN_FILE=`"$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake`" -DVCPKG_TARGET_TRIPLET=x64-windows"
+            $cmakeConfigure = "cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_NODE_BINDINGS=Off -DCMAKE_TOOLCHAIN_FILE=`"$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake`" -DVCPKG_TARGET_TRIPLET=$triplet"
             $cmakeBuild = "cmake --build . --parallel ${{ matrix.parallelism }}"
             @(
               "@echo on"
@@ -289,6 +401,7 @@ jobs:
         shell: pwsh
         run: |
           $start = Get-Date
+          $triplet = if ("${{ steps.manifest-vcpkg.outputs.enabled }}" -eq "true") { "${{ steps.manifest-vcpkg.outputs.triplet }}" } else { "x64-windows" }
           $artifactName = "osrm-${{ inputs.version_tag }}-win32-x64-Release-${{ matrix.variant }}"
           $packageDir = "package/$artifactName"
           New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
@@ -310,10 +423,15 @@ jobs:
             }
           }
           Copy-Item -Recurse "osrm-backend/profiles" -Destination $packageDir
-          if (Test-Path "osrm-backend/build/vcpkg_installed/x64-windows/bin/*.dll") {
-            Copy-Item "osrm-backend/build/vcpkg_installed/x64-windows/bin/*.dll" -Destination $packageDir
-          } else {
-            Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" -Destination $packageDir
+          $dependencyDllDir = "osrm-backend/build/vcpkg_installed/$triplet/bin"
+          if (!(Test-Path $dependencyDllDir)) {
+            $dependencyDllDir = "$env:VCPKG_INSTALLATION_ROOT/installed/$triplet/bin"
+          }
+          if (Test-Path $dependencyDllDir) {
+            $dependencyDlls = Get-ChildItem -Path $dependencyDllDir -Filter "*.dll" -ErrorAction SilentlyContinue
+            foreach ($dll in $dependencyDlls) {
+              Copy-Item $dll.FullName -Destination $packageDir
+            }
           }
 
           $expected = @("osrm-extract.exe", "osrm-routed.exe", "osrm-contract.exe", "osrm-customize.exe", "osrm-partition.exe")
@@ -322,9 +440,11 @@ jobs:
               throw "Missing expected executable: $exe"
             }
           }
-          $dllCount = @(Get-ChildItem $packageDir -Filter "*.dll").Count
-          if ($dllCount -eq 0) {
-            throw "No DLLs were bundled into the Windows package"
+          if ($triplet -eq "x64-windows") {
+            $dllCount = @(Get-ChildItem $packageDir -Filter "*.dll").Count
+            if ($dllCount -eq 0) {
+              throw "No DLLs were bundled into the Windows package"
+            }
           }
 
           $elapsed = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)

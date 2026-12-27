@@ -345,23 +345,37 @@ def render_badge_svg(label: str, value: str, color: str = "#0969da") -> str:
 
 
 def find_cutover_baseline(
-    history: list[dict[str, Any]], cutover_date: str | None
+    history: list[dict[str, Any]], cutover_snapshot: str | None
 ) -> dict[str, Any] | None:
-    """Return the first snapshot on or after cutover_date (YYYY-MM-DD), if present."""
-    if not cutover_date:
+    """Return the exact pinned immutable snapshot matching cutover_snapshot, if present."""
+    if not cutover_snapshot:
         return None
     for entry in history:
-        snap_day = str(entry.get("snapshot_at", ""))[:10]
-        if snap_day >= cutover_date:
+        if str(entry.get("snapshot_at", "")) == cutover_snapshot:
             return entry
-    return None
+    raise ValueError(
+        f"Pinned cutover_snapshot {cutover_snapshot!r} was not found in history.jsonl."
+    )
+
+
+def compute_post_cutover_deltas(
+    summary: dict[str, Any], baseline_entry: dict[str, Any]
+) -> tuple[dict[str, int], int]:
+    """Compute per-platform post-cutover deltas and their exact sum (single definition)."""
+    plat_totals = summary["platform_totals"]
+    base_plats = baseline_entry.get("platform_totals") or {}
+    deltas = {
+        key: max(0, int(plat_totals.get(key, 0)) - int(base_plats.get(key, 0)))
+        for key, _ in PLATFORMS
+    }
+    return deltas, sum(deltas.values())
 
 
 def render_platform_chart_svg(
     summary: dict[str, Any],
     theme_name: str,
     baseline_entry: dict[str, Any] | None = None,
-    post_cutover_label: str = "excl. osrm.backend CI",
+    post_cutover_label: str = "routine CI uses mirror",
     width: int = 720,
 ) -> str:
     t = THEMES[theme_name]
@@ -377,11 +391,10 @@ def render_platform_chart_svg(
     split_mode = baseline_entry is not None
     baseline_date = str(baseline_entry["snapshot_at"])[:10] if baseline_entry else ""
     base_plats = (baseline_entry.get("platform_totals") or {}) if baseline_entry else {}
-    post_totals = {
-        k: max(0, plat_totals[k] - int(base_plats.get(k, 0)))
-        for k, _ in active
-    }
-    post_sum = sum(post_totals.values())
+    if baseline_entry is not None:
+        post_totals, post_sum = compute_post_cutover_deltas(summary, baseline_entry)
+    else:
+        post_totals, post_sum = {k: 0 for k, _ in active}, 0
 
     pad_x = 24
     pad_top = 22
@@ -394,7 +407,12 @@ def render_platform_chart_svg(
     pad_bottom = 14
 
     label_col_w = 104
-    value_col_w = 148 if split_mode else 96
+    if split_mode:
+        val_strings = [f"+{post_totals[k]:,} ({plat_totals[k]:,} total)" for k, _ in active]
+        value_col_w = max(148, int(math.ceil(max((approx_text_width(s, 11.5) for s in val_strings), default=0))) + 18)
+    else:
+        val_strings = [f"{plat_totals[k]:,} ({pct}%)" for (k, _), pct in zip(active, int_pcts)]
+        value_col_w = max(96, int(math.ceil(max((approx_text_width(s, 12.0) for s in val_strings), default=0))) + 18)
     plot_x = pad_x + label_col_w
     plot_w = width - plot_x - pad_x - value_col_w
     plot_y = pad_top + header_h + legend_h + 6
@@ -567,10 +585,17 @@ def merge_history(
     existing: list[dict[str, Any]],
     new_entry: dict[str, Any],
     allow_decrease: bool = False,
+    pinned_snapshot: str | None = None,
 ) -> list[dict[str, Any]]:
-    new_day = new_entry["snapshot_at"][:10]
+    new_ts = str(new_entry["snapshot_at"])
+    new_day = new_ts[:10]
     if existing:
         last = existing[-1]
+        last_ts = str(last.get("snapshot_at", ""))
+        if new_ts < last_ts:
+            raise ValueError(
+                f"Out-of-order snapshot timestamp ({new_ts} < {last_ts}); refusing to modify history."
+            )
         if not allow_decrease:
             prev_total = int(last.get("total_binary_downloads", 0))
             curr_total = int(new_entry["total_binary_downloads"])
@@ -597,7 +622,7 @@ def merge_history(
                     f"Per-asset download count dropped: {sample}{extra}; "
                     "refusing to overwrite stats (pass --allow-decrease if assets were deleted)."
                 )
-        if str(last.get("snapshot_at", ""))[:10] == new_day:
+        if last_ts[:10] == new_day and last_ts != pinned_snapshot:
             return existing[:-1] + [new_entry]
     return existing + [new_entry]
 
@@ -606,16 +631,22 @@ def load_config(path: Path | None) -> dict[str, Any]:
     defaults: dict[str, Any] = {
         "badge_label": "downloads incl. CI",
         "badge_mode": "total",
-        "cutover_date": None,
-        "post_cutover_label": "excl. osrm.backend CI",
+        "cutover_snapshot": None,
+        "post_cutover_badge_label": None,
+        "post_cutover_label": "routine CI uses mirror",
     }
     if path and path.exists():
         loaded = json.loads(path.read_text(encoding="utf-8"))
         defaults.update(loaded)
+    if defaults["badge_mode"] not in ("total", "post_cutover"):
+        raise ValueError(f"Invalid badge_mode in config: {defaults['badge_mode']!r}")
+    snap = defaults["cutover_snapshot"]
+    if snap is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", str(snap)):
+        raise ValueError(f"Invalid cutover_snapshot ISO-8601 UTC timestamp: {snap!r}")
     return defaults
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Update OSRM binary download history, SVG badge, and platform charts."
     )
@@ -624,7 +655,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", type=Path, required=True, help="Directory holding stats outputs")
     parser.add_argument("--config", type=Path, default=None, help="Optional stats_config.json path")
     parser.add_argument("--badge-label", default=None, help="Override badge label")
-    parser.add_argument("--cutover-date", default=None, help="Override cutover date (YYYY-MM-DD)")
+    parser.add_argument(
+        "--cutover-snapshot",
+        default=None,
+        help="Override pinned cutover snapshot timestamp (YYYY-MM-DDTHH:MM:SSZ)",
+    )
     parser.add_argument(
         "--allow-decrease",
         action="store_true",
@@ -634,9 +669,14 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = load_config(args.config)
     badge_label = args.badge_label or cfg["badge_label"]
-    cutover_date = args.cutover_date or cfg["cutover_date"]
-    badge_mode = cfg.get("badge_mode", "total")
-    post_cutover_label = cfg.get("post_cutover_label", "excl. osrm.backend CI")
+    cutover_snapshot = args.cutover_snapshot or cfg["cutover_snapshot"]
+    if cutover_snapshot is not None and not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", str(cutover_snapshot)
+    ):
+        raise ValueError(f"Invalid --cutover-snapshot timestamp: {cutover_snapshot!r}")
+    badge_mode = cfg["badge_mode"]
+    post_cutover_badge_label = cfg.get("post_cutover_badge_label")
+    post_cutover_label = cfg["post_cutover_label"]
 
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or None
     if args.input_json:
@@ -644,22 +684,26 @@ def main(argv: list[str] | None = None) -> int:
     else:
         raw_releases = fetch_releases(args.repo, token=token)
 
-    summary = summarize_releases(raw_releases, repo=args.repo)
+    summary = summarize_releases(raw_releases, repo=args.repo, now=now)
     history_path = args.out_dir / "history.jsonl"
     existing_history = load_history(history_path)
     updated_history = merge_history(
         existing_history,
         build_history_entry(summary),
         allow_decrease=args.allow_decrease,
+        pinned_snapshot=cutover_snapshot,
     )
 
-    baseline_entry = find_cutover_baseline(updated_history, cutover_date)
+    baseline_entry = find_cutover_baseline(updated_history, cutover_snapshot)
 
     # Render everything in memory before writing any file.
     if baseline_entry is not None and badge_mode == "post_cutover":
-        base_total = int(baseline_entry.get("total_binary_downloads", 0))
-        badge_count = max(0, summary["total_binary_downloads"] - base_total)
-        eff_badge_label = args.badge_label or f"downloads since {str(baseline_entry['snapshot_at'])[:10]}"
+        _, badge_count = compute_post_cutover_deltas(summary, baseline_entry)
+        eff_badge_label = (
+            args.badge_label
+            or post_cutover_badge_label
+            or f"downloads since {str(baseline_entry['snapshot_at'])[:10]}"
+        )
     else:
         badge_count = summary["total_binary_downloads"]
         eff_badge_label = badge_label

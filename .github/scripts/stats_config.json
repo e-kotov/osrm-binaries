@@ -1,6 +1,7 @@
 {
   "badge_label": "downloads incl. CI",
   "badge_mode": "total",
-  "cutover_date": null,
-  "post_cutover_label": "excl. osrm.backend CI"
+  "cutover_snapshot": null,
+  "post_cutover_badge_label": null,
+  "post_cutover_label": "routine CI uses mirror"
 }

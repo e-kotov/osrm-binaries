@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -145,10 +146,11 @@ class TestUpdateDownloadStats(unittest.TestCase):
             self.assertIn(">4<", (out / "downloads-badge.svg").read_text(encoding="utf-8"))
             self.assertIn("includes automated CI runs", (out / "downloads-by-platform-light.svg").read_text(encoding="utf-8"))
 
-            # Verify cutover split-bar mode with a prior baseline snapshot
+            # Verify pinned immutable cutover baseline + same-day protection with injected clock
             hist_path = out / "history.jsonl"
             baseline = json.loads(hist_path.read_text(encoding="utf-8").splitlines()[0])
-            baseline["snapshot_at"] = "2027-01-03T02:17:00Z"
+            pinned_ts = "2027-01-03T02:17:00Z"
+            baseline["snapshot_at"] = pinned_ts
             hist_path.write_text(json.dumps(baseline) + "\n", encoding="utf-8")
 
             raw[0]["assets"][0]["download_count"] = 13  # +10 on linux-x64
@@ -161,14 +163,19 @@ class TestUpdateDownloadStats(unittest.TestCase):
                     {
                         "badge_label": "downloads incl. CI",
                         "badge_mode": "post_cutover",
-                        "cutover_date": "2027-01-03",
-                        "post_cutover_label": "excl. osrm.backend CI",
+                        "cutover_snapshot": pinned_ts,
+                        "post_cutover_label": "routine CI uses mirror",
                     }
                 ),
                 encoding="utf-8",
             )
-            rc2 = uds.main(["--input-json", str(inp), "--out-dir", str(out), "--config", str(cfg)])
+            # Even a rerun on the SAME UTC date (2027-01-03) must NOT overwrite the pinned baseline!
+            rc2 = uds.main(
+                ["--input-json", str(inp), "--out-dir", str(out), "--config", str(cfg)],
+                now=datetime(2027, 1, 3, 14, 0, 0, tzinfo=timezone.utc),
+            )
             self.assertEqual(rc2, 0)
+            self.assertEqual(len(hist_path.read_text(encoding="utf-8").splitlines()), 2)
 
             badge_after = (out / "downloads-badge.svg").read_text(encoding="utf-8")
             ET.fromstring(badge_after)
@@ -178,9 +185,25 @@ class TestUpdateDownloadStats(unittest.TestCase):
             chart_after = (out / "downloads-by-platform-light.svg").read_text(encoding="utf-8")
             ET.fromstring(chart_after)
             self.assertIn("+15 since 2027-01-03", chart_after)
+            self.assertIn("routine CI uses mirror", chart_after)
             self.assertIn("Pre-2027-01-03 baseline (incl. CI)", chart_after)
             self.assertIn("+10", chart_after)
             self.assertIn("+5", chart_after)
+
+    def test_out_of_order_history_and_invalid_config_rejected(self) -> None:
+        existing = [{"snapshot_at": "2027-01-10T02:17:00Z", "total_binary_downloads": 100}]
+        older = {"snapshot_at": "2027-01-03T02:17:00Z", "total_binary_downloads": 100}
+        with self.assertRaises(ValueError):
+            uds.merge_history(existing, older)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_cfg = Path(tmp) / "bad.json"
+            bad_cfg.write_text(json.dumps({"badge_mode": "invalid"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                uds.load_config(bad_cfg)
+            bad_cfg.write_text(json.dumps({"cutover_snapshot": "2027-01-03"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                uds.load_config(bad_cfg)
 
 
 if __name__ == "__main__":

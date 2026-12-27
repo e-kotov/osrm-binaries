@@ -1,5 +1,7 @@
 # OSRM Backend Binaries
 
+[![Downloads including CI](https://raw.githubusercontent.com/e-kotov/osrm-binaries/stats/downloads-badge.svg)](https://github.com/e-kotov/osrm-binaries/releases)
+
 This repository publishes prebuilt OSRM backend command-line binaries for Linux,
 macOS, and Windows.
 
@@ -120,3 +122,11 @@ These binaries are built from upstream OSRM source tags, but this repository is
 not the official OSRM release channel. For OSRM source code, issue tracking,
 project documentation, and upstream changelogs, use
 [Project-OSRM/osrm-backend](https://github.com/Project-OSRM/osrm-backend).
+
+## Download Statistics
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/e-kotov/osrm-binaries/stats/downloads-by-platform-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/e-kotov/osrm-binaries/stats/downloads-by-platform-light.svg">
+  <img alt="OSRM binary archive downloads by platform (includes automated CI runs)" src="https://raw.githubusercontent.com/e-kotov/osrm-binaries/stats/downloads-by-platform-light.svg">
+</picture>

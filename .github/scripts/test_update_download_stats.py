@@ -264,6 +264,81 @@ class TestUpdateDownloadStats(unittest.TestCase):
                     now=datetime(2027, 1, 3, 2, 17, 0, tzinfo=timezone.utc),
                 )
 
+    def test_cli_cutover_override_still_protects_configured_pin(self) -> None:
+        raw = [
+            make_release(
+                "v26.11.0",
+                [("osrm-v26.11.0-linux-x64-Release.tar.gz", 30)],
+            )
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            inp = tmp_path / "releases.json"
+            out = tmp_path / "stats"
+            out.mkdir(parents=True)
+            cfg = tmp_path / "stats_config.json"
+            inp.write_text(json.dumps(raw), encoding="utf-8")
+
+            older_pin = "2027-01-03T02:17:00Z"
+            configured_pin = "2027-01-10T02:17:00Z"
+            history_rows = [
+                {
+                    "schema": 1,
+                    "snapshot_at": older_pin,
+                    "repo": "e-kotov/osrm-binaries",
+                    "release_count": 1,
+                    "total_binary_downloads": 10,
+                    "total_checksum_downloads": 0,
+                    "total_all_downloads": 10,
+                    "platform_totals": {"linux-x64": 10},
+                    "assets_by_tag": {"v26.11.0": {"osrm-v26.11.0-linux-x64-Release.tar.gz": 10}},
+                },
+                {
+                    "schema": 1,
+                    "snapshot_at": configured_pin,
+                    "repo": "e-kotov/osrm-binaries",
+                    "release_count": 1,
+                    "total_binary_downloads": 20,
+                    "total_checksum_downloads": 0,
+                    "total_all_downloads": 20,
+                    "platform_totals": {"linux-x64": 20},
+                    "assets_by_tag": {"v26.11.0": {"osrm-v26.11.0-linux-x64-Release.tar.gz": 20}},
+                },
+            ]
+            hist_path = out / "history.jsonl"
+            hist_path.write_text(
+                "".join(json.dumps(r) + "\n" for r in history_rows), encoding="utf-8"
+            )
+            cfg.write_text(
+                json.dumps(
+                    {
+                        "badge_mode": "post_cutover",
+                        "cutover_snapshot": configured_pin,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            rc = uds.main(
+                [
+                    "--input-json",
+                    str(inp),
+                    "--out-dir",
+                    str(out),
+                    "--config",
+                    str(cfg),
+                    "--cutover-snapshot",
+                    older_pin,
+                ],
+                now=datetime(2027, 1, 10, 14, 0, 0, tzinfo=timezone.utc),
+            )
+            self.assertEqual(rc, 0)
+            after_rows = [json.loads(line) for line in hist_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(
+                [r["snapshot_at"] for r in after_rows],
+                [older_pin, configured_pin, "2027-01-10T14:00:00Z"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

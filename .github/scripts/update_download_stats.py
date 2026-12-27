@@ -622,12 +622,18 @@ def merge_history(
     new_entry: dict[str, Any],
     allow_decrease: bool = False,
     pinned_snapshot: str | None = None,
+    pinned_snapshots: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     existing_dts = validate_history(existing)
     new_ts = new_entry.get("snapshot_at")
     new_dt = parse_utc_timestamp(new_ts, label="new_entry.snapshot_at")
+    protected: set[str] = set()
     if pinned_snapshot is not None:
-        parse_utc_timestamp(pinned_snapshot, label="pinned_snapshot")
+        protected.add(pinned_snapshot)
+    if pinned_snapshots:
+        protected.update(pinned_snapshots)
+    for snap in protected:
+        parse_utc_timestamp(snap, label="pinned_snapshot")
     new_day = str(new_ts)[:10]
 
     if existing:
@@ -638,8 +644,8 @@ def merge_history(
             raise ValueError(
                 f"Out-of-order snapshot timestamp ({new_ts} < {last_ts}); refusing to modify history."
             )
-        if pinned_snapshot is not None and new_ts == pinned_snapshot:
-            if any(str(e.get("snapshot_at")) == pinned_snapshot for e in existing):
+        if new_ts in protected:
+            if any(str(e.get("snapshot_at")) == new_ts for e in existing):
                 raise ValueError(
                     f"New snapshot timestamp ({new_ts}) duplicates pinned cutover_snapshot; "
                     "refusing to overwrite or duplicate pinned baseline."
@@ -670,7 +676,7 @@ def merge_history(
                     f"Per-asset download count dropped: {sample}{extra}; "
                     "refusing to overwrite stats (pass --allow-decrease if assets were deleted)."
                 )
-        if last_ts[:10] == new_day and last_ts != pinned_snapshot:
+        if last_ts[:10] == new_day and last_ts not in protected:
             return existing[:-1] + [new_entry]
         if new_dt <= last_dt:
             raise ValueError(
@@ -757,11 +763,12 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     existing_history = load_history(history_path)
     # Verify the pinned cutover snapshot is already recorded and unique BEFORE merging new_entry.
     baseline_entry = find_cutover_baseline(existing_history, cutover_snapshot)
+    protected_snapshots = {s for s in (cfg["cutover_snapshot"], cutover_snapshot) if s}
     updated_history = merge_history(
         existing_history,
         build_history_entry(summary),
         allow_decrease=args.allow_decrease,
-        pinned_snapshot=cutover_snapshot,
+        pinned_snapshots=protected_snapshots,
     )
 
     # Render everything in memory before writing any file.

@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "snapshot_at": "2026-12-27T13:51:11Z",
+  "snapshot_at": "2026-12-27T13:51:55Z",
   "repo": "e-kotov/osrm-binaries",
   "release_count": 19,
   "total_binary_downloads": 8064,
-  "total_checksum_downloads": 1389,
-  "total_all_downloads": 9453,
+  "total_checksum_downloads": 1391,
+  "total_all_downloads": 9455,
   "platform_totals": {
     "linux-x64": 3044,
     "win32-x64": 2396,
@@ -64,8 +64,8 @@
       "tag": "v26.8.0",
       "published_at": "2026-08-02T05:14:29Z",
       "binary_downloads": 523,
-      "checksum_downloads": 63,
-      "all_downloads": 586,
+      "checksum_downloads": 65,
+      "all_downloads": 588,
       "platforms": {
         "linux-x64": 108,
         "win32-x64": 302,

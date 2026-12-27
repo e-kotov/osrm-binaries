@@ -1,37 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="284" viewBox="0 0 720 284" role="img" aria-label="OSRM binary downloads by platform (8,064 total)">
-  <rect x="0.5" y="0.5" width="719" height="283" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="308" viewBox="0 0 720 308" role="img" aria-label="OSRM binary downloads by platform (8,064 total)">
+  <rect x="0.5" y="0.5" width="719" height="307" rx="10" fill="#ffffff" stroke="#d0d7de"/>
   <text x="24" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#1f2328">OSRM Binary Downloads by Platform</text>
-  <text x="24" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e">8,064 binary archives across 19 releases · excludes checksums.txt · includes automated CI runs</text>
-  <line x1="128.0" y1="70" x2="128.0" y2="226" stroke="#eaeef2" stroke-width="1"/>
-  <text x="128.0" y="241" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">0</text>
-  <line x1="246.0" y1="70" x2="246.0" y2="226" stroke="#eaeef2" stroke-width="1"/>
-  <text x="246.0" y="241" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">1,000</text>
-  <line x1="364.0" y1="70" x2="364.0" y2="226" stroke="#eaeef2" stroke-width="1"/>
-  <text x="364.0" y="241" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">2,000</text>
-  <line x1="482.0" y1="70" x2="482.0" y2="226" stroke="#eaeef2" stroke-width="1"/>
-  <text x="482.0" y="241" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">3,000</text>
-  <line x1="600.0" y1="70" x2="600.0" y2="226" stroke="#eaeef2" stroke-width="1"/>
-  <text x="600.0" y="241" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">4,000</text>
-  <rect x="128" y="80.0" width="472" height="18" rx="4" fill="#f6f8fa"/>
-  <text x="118" y="93.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">Linux x64</text>
-  <rect x="128" y="80.0" width="359.19" height="18" rx="4" fill="#0969da"/>
-  <text x="497.2" y="93.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328"><tspan font-weight="600">3,044</tspan><tspan fill="#59636e"> (38%)</tspan></text>
-  <rect x="128" y="110.0" width="472" height="18" rx="4" fill="#f6f8fa"/>
-  <text x="118" y="123.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">Windows x64</text>
-  <rect x="128" y="110.0" width="282.73" height="18" rx="4" fill="#1a7f37"/>
-  <text x="420.7" y="123.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328"><tspan font-weight="600">2,396</tspan><tspan fill="#59636e"> (30%)</tspan></text>
-  <rect x="128" y="140.0" width="472" height="18" rx="4" fill="#f6f8fa"/>
-  <text x="118" y="153.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">macOS arm64</text>
-  <rect x="128" y="140.0" width="158.71" height="18" rx="4" fill="#8250df"/>
-  <text x="296.7" y="153.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328"><tspan font-weight="600">1,345</tspan><tspan fill="#59636e"> (17%)</tspan></text>
-  <rect x="128" y="170.0" width="472" height="18" rx="4" fill="#f6f8fa"/>
-  <text x="118" y="183.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">Linux arm64</text>
-  <rect x="128" y="170.0" width="82.48" height="18" rx="4" fill="#bf8700"/>
-  <text x="220.5" y="183.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328"><tspan font-weight="600">699</tspan><tspan fill="#59636e"> (8%)</tspan></text>
-  <rect x="128" y="200.0" width="472" height="18" rx="4" fill="#f6f8fa"/>
-  <text x="118" y="213.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">macOS x64</text>
-  <rect x="128" y="200.0" width="68.44" height="18" rx="4" fill="#cf222e"/>
-  <text x="206.4" y="213.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328"><tspan font-weight="600">580</tspan><tspan fill="#59636e"> (7%)</tspan></text>
-  <text x="24" y="270" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#656d76">Source: GitHub Releases API (e-kotov/osrm-binaries) · cumulative since publication</text>
-  <text x="696" y="270" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#656d76">Updated 2026-12-27 UTC</text>
+  <text x="24" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e">+0 since 2026-12-27 (routine CI uses mirror) · 8,064 cumulative across 19 releases</text>
+  <rect x="24" y="71" width="10" height="10" rx="2" fill="#afb8c1"/>
+  <text x="39" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#59636e">Pre-2026-12-27 baseline (incl. CI)</text>
+  <rect x="265.8" y="71" width="10" height="10" rx="2" fill="#0969da"/>
+  <text x="280.8" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#59636e">Since 2026-12-27 (routine CI uses mirror)</text>
+  <line x1="128.0" y1="94" x2="128.0" y2="250" stroke="#eaeef2" stroke-width="1"/>
+  <text x="128.0" y="265" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">0</text>
+  <line x1="233.0" y1="94" x2="233.0" y2="250" stroke="#eaeef2" stroke-width="1"/>
+  <text x="233.0" y="265" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">1,000</text>
+  <line x1="338.0" y1="94" x2="338.0" y2="250" stroke="#eaeef2" stroke-width="1"/>
+  <text x="338.0" y="265" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">2,000</text>
+  <line x1="443.0" y1="94" x2="443.0" y2="250" stroke="#eaeef2" stroke-width="1"/>
+  <text x="443.0" y="265" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">3,000</text>
+  <line x1="548.0" y1="94" x2="548.0" y2="250" stroke="#eaeef2" stroke-width="1"/>
+  <text x="548.0" y="265" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#59636e">4,000</text>
+  <rect x="128" y="104.0" width="420" height="18" rx="4" fill="#f6f8fa"/>
+  <text x="118" y="117.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">Linux x64</text>
+  <defs><clipPath id="plat-clip-0"><rect x="128" y="104.0" width="319.62" height="18" rx="4"/></clipPath></defs>
+  <g clip-path="url(#plat-clip-0)">
+    <rect x="128" y="104.0" width="320.02" height="18" fill="#afb8c1"/>
+  </g>
+  <text x="457.6" y="117.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2328"><tspan font-weight="600" fill="#0969da">+0</tspan><tspan fill="#59636e"> (3,044 total)</tspan></text>
+  <rect x="128" y="134.0" width="420" height="18" rx="4" fill="#f6f8fa"/>
+  <text x="118" y="147.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">Windows x64</text>
+  <defs><clipPath id="plat-clip-1"><rect x="128" y="134.0" width="251.58" height="18" rx="4"/></clipPath></defs>
+  <g clip-path="url(#plat-clip-1)">
+    <rect x="128" y="134.0" width="251.98" height="18" fill="#afb8c1"/>
+  </g>
+  <text x="389.6" y="147.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2328"><tspan font-weight="600" fill="#1a7f37">+0</tspan><tspan fill="#59636e"> (2,396 total)</tspan></text>
+  <rect x="128" y="164.0" width="420" height="18" rx="4" fill="#f6f8fa"/>
+  <text x="118" y="177.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">macOS arm64</text>
+  <defs><clipPath id="plat-clip-2"><rect x="128" y="164.0" width="141.22" height="18" rx="4"/></clipPath></defs>
+  <g clip-path="url(#plat-clip-2)">
+    <rect x="128" y="164.0" width="141.62" height="18" fill="#afb8c1"/>
+  </g>
+  <text x="279.2" y="177.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2328"><tspan font-weight="600" fill="#8250df">+0</tspan><tspan fill="#59636e"> (1,345 total)</tspan></text>
+  <rect x="128" y="194.0" width="420" height="18" rx="4" fill="#f6f8fa"/>
+  <text x="118" y="207.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">Linux arm64</text>
+  <defs><clipPath id="plat-clip-3"><rect x="128" y="194.0" width="73.39" height="18" rx="4"/></clipPath></defs>
+  <g clip-path="url(#plat-clip-3)">
+    <rect x="128" y="194.0" width="73.80" height="18" fill="#afb8c1"/>
+  </g>
+  <text x="211.4" y="207.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2328"><tspan font-weight="600" fill="#bf8700">+0</tspan><tspan fill="#59636e"> (699 total)</tspan></text>
+  <rect x="128" y="224.0" width="420" height="18" rx="4" fill="#f6f8fa"/>
+  <text x="118" y="237.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#1f2328">macOS x64</text>
+  <defs><clipPath id="plat-clip-4"><rect x="128" y="224.0" width="60.90" height="18" rx="4"/></clipPath></defs>
+  <g clip-path="url(#plat-clip-4)">
+    <rect x="128" y="224.0" width="61.30" height="18" fill="#afb8c1"/>
+  </g>
+  <text x="198.9" y="237.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2328"><tspan font-weight="600" fill="#cf222e">+0</tspan><tspan fill="#59636e"> (580 total)</tspan></text>
+  <text x="24" y="294" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#656d76">Source: GitHub Releases API (e-kotov/osrm-binaries) · cumulative since publication</text>
+  <text x="696" y="294" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#656d76">Updated 2026-12-27 UTC</text>
 </svg>

@@ -196,6 +196,26 @@ class TestUpdateDownloadStats(unittest.TestCase):
         with self.assertRaises(ValueError):
             uds.merge_history(existing, older)
 
+        # Already out-of-order existing history must be rejected even if new row is newer than last
+        corrupt_existing = [
+            {"snapshot_at": "2027-01-10T02:17:00Z", "total_binary_downloads": 100},
+            {"snapshot_at": "2027-01-03T02:17:00Z", "total_binary_downloads": 100},
+        ]
+        newer = {"snapshot_at": "2027-01-17T02:17:00Z", "total_binary_downloads": 110}
+        with self.assertRaises(ValueError):
+            uds.merge_history(corrupt_existing, newer)
+
+        # Exact duplicate of pinned timestamp must be rejected (neither overwritten nor appended)
+        pinned = "2027-01-03T02:17:00Z"
+        pinned_existing = [{"snapshot_at": pinned, "total_binary_downloads": 100}]
+        dup_pinned = {"snapshot_at": pinned, "total_binary_downloads": 105}
+        with self.assertRaises(ValueError):
+            uds.merge_history(pinned_existing, dup_pinned, pinned_snapshot=pinned)
+
+        # Invalid calendar/clock UTC timestamp must be rejected
+        with self.assertRaises(ValueError):
+            uds.parse_utc_timestamp("2027-02-30T25:99:99Z")
+
         with tempfile.TemporaryDirectory() as tmp:
             bad_cfg = Path(tmp) / "bad.json"
             bad_cfg.write_text(json.dumps({"badge_mode": "invalid"}), encoding="utf-8")
@@ -204,6 +224,45 @@ class TestUpdateDownloadStats(unittest.TestCase):
             bad_cfg.write_text(json.dumps({"cutover_snapshot": "2027-01-03"}), encoding="utf-8")
             with self.assertRaises(ValueError):
                 uds.load_config(bad_cfg)
+            bad_cfg.write_text(json.dumps({"cutover_snapshot": "2027-99-99T99:99:99Z"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                uds.load_config(bad_cfg)
+            # Obsolete cutover_date key must fail with a migration message
+            bad_cfg.write_text(json.dumps({"cutover_date": "2027-01-03"}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "cutover_date.*cutover_snapshot"):
+                uds.load_config(bad_cfg)
+            # post_cutover without a pinned cutover_snapshot must fail
+            bad_cfg.write_text(
+                json.dumps({"badge_mode": "post_cutover", "cutover_snapshot": None}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "requires 'cutover_snapshot'"):
+                uds.load_config(bad_cfg)
+
+    def test_post_cutover_requires_already_recorded_unique_pin(self) -> None:
+        raw = [
+            make_release(
+                "v26.11.0",
+                [("osrm-v26.11.0-linux-x64-Release.tar.gz", 10)],
+            )
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            inp = tmp_path / "releases.json"
+            out = tmp_path / "stats"
+            cfg = tmp_path / "stats_config.json"
+            inp.write_text(json.dumps(raw), encoding="utf-8")
+            # Pin matches `now` but is NOT already recorded in history.jsonl -> must fail
+            pin = "2027-01-03T02:17:00Z"
+            cfg.write_text(
+                json.dumps({"badge_mode": "post_cutover", "cutover_snapshot": pin}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "not found in existing history.jsonl"):
+                uds.main(
+                    ["--input-json", str(inp), "--out-dir", str(out), "--config", str(cfg)],
+                    now=datetime(2027, 1, 3, 2, 17, 0, tzinfo=timezone.utc),
+                )
 
 
 if __name__ == "__main__":

@@ -344,18 +344,37 @@ def render_badge_svg(label: str, value: str, color: str = "#0969da") -> str:
     )
 
 
+def parse_utc_timestamp(value: Any, label: str = "timestamp") -> datetime:
+    """Parse and validate a strict ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", value
+    ):
+        raise ValueError(
+            f"Invalid {label} (expected ISO-8601 UTC YYYY-MM-DDTHH:MM:SSZ): {value!r}"
+        )
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise ValueError(f"Invalid calendar/clock {label}: {value!r}") from exc
+
+
 def find_cutover_baseline(
     history: list[dict[str, Any]], cutover_snapshot: str | None
 ) -> dict[str, Any] | None:
-    """Return the exact pinned immutable snapshot matching cutover_snapshot, if present."""
+    """Return the unique pinned immutable snapshot matching cutover_snapshot, if configured."""
     if not cutover_snapshot:
         return None
-    for entry in history:
-        if str(entry.get("snapshot_at", "")) == cutover_snapshot:
-            return entry
-    raise ValueError(
-        f"Pinned cutover_snapshot {cutover_snapshot!r} was not found in history.jsonl."
-    )
+    parse_utc_timestamp(cutover_snapshot, label="cutover_snapshot")
+    matches = [entry for entry in history if str(entry.get("snapshot_at", "")) == cutover_snapshot]
+    if not matches:
+        raise ValueError(
+            f"Pinned cutover_snapshot {cutover_snapshot!r} was not found in existing history.jsonl."
+        )
+    if len(matches) > 1:
+        raise ValueError(
+            f"Pinned cutover_snapshot {cutover_snapshot!r} appears {len(matches)} times in history.jsonl; must be unique."
+        )
+    return matches[0]
 
 
 def compute_post_cutover_deltas(
@@ -556,6 +575,22 @@ def render_platform_chart_svg(
     return "\n".join(lines)
 
 
+def validate_history(entries: list[dict[str, Any]]) -> list[datetime]:
+    """Validate every snapshot_at in history is a valid UTC timestamp in strictly increasing order."""
+    parsed_dts: list[datetime] = []
+    for idx, entry in enumerate(entries):
+        ts = entry.get("snapshot_at")
+        dt = parse_utc_timestamp(ts, label=f"history[{idx}].snapshot_at")
+        if parsed_dts and dt <= parsed_dts[-1]:
+            prev_ts = entries[idx - 1].get("snapshot_at")
+            raise ValueError(
+                f"Existing history.jsonl is out of order or contains duplicate timestamp "
+                f"at index {idx} ({ts} <= {prev_ts}); refusing to modify history."
+            )
+        parsed_dts.append(dt)
+    return parsed_dts
+
+
 def load_history(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
@@ -564,6 +599,7 @@ def load_history(path: Path) -> list[dict[str, Any]]:
         line = line.strip()
         if line:
             entries.append(json.loads(line))
+    validate_history(entries)
     return entries
 
 
@@ -587,15 +623,27 @@ def merge_history(
     allow_decrease: bool = False,
     pinned_snapshot: str | None = None,
 ) -> list[dict[str, Any]]:
-    new_ts = str(new_entry["snapshot_at"])
-    new_day = new_ts[:10]
+    existing_dts = validate_history(existing)
+    new_ts = new_entry.get("snapshot_at")
+    new_dt = parse_utc_timestamp(new_ts, label="new_entry.snapshot_at")
+    if pinned_snapshot is not None:
+        parse_utc_timestamp(pinned_snapshot, label="pinned_snapshot")
+    new_day = str(new_ts)[:10]
+
     if existing:
         last = existing[-1]
-        last_ts = str(last.get("snapshot_at", ""))
-        if new_ts < last_ts:
+        last_ts = str(last["snapshot_at"])
+        last_dt = existing_dts[-1]
+        if new_dt < last_dt:
             raise ValueError(
                 f"Out-of-order snapshot timestamp ({new_ts} < {last_ts}); refusing to modify history."
             )
+        if pinned_snapshot is not None and new_ts == pinned_snapshot:
+            if any(str(e.get("snapshot_at")) == pinned_snapshot for e in existing):
+                raise ValueError(
+                    f"New snapshot timestamp ({new_ts}) duplicates pinned cutover_snapshot; "
+                    "refusing to overwrite or duplicate pinned baseline."
+                )
         if not allow_decrease:
             prev_total = int(last.get("total_binary_downloads", 0))
             curr_total = int(new_entry["total_binary_downloads"])
@@ -624,6 +672,10 @@ def merge_history(
                 )
         if last_ts[:10] == new_day and last_ts != pinned_snapshot:
             return existing[:-1] + [new_entry]
+        if new_dt <= last_dt:
+            raise ValueError(
+                f"Duplicate snapshot timestamp ({new_ts} <= {last_ts}); refusing to duplicate history row."
+            )
     return existing + [new_entry]
 
 
@@ -637,12 +689,26 @@ def load_config(path: Path | None) -> dict[str, Any]:
     }
     if path and path.exists():
         loaded = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            raise ValueError("stats_config.json must contain a JSON object.")
+        if "cutover_date" in loaded:
+            raise ValueError(
+                "Obsolete config key 'cutover_date' is no longer supported; migrate to "
+                "'cutover_snapshot' set to an exact recorded UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)."
+            )
+        unknown_keys = sorted(set(loaded) - set(defaults))
+        if unknown_keys:
+            raise ValueError(f"Unknown config key(s) in stats_config.json: {', '.join(unknown_keys)}")
         defaults.update(loaded)
     if defaults["badge_mode"] not in ("total", "post_cutover"):
         raise ValueError(f"Invalid badge_mode in config: {defaults['badge_mode']!r}")
     snap = defaults["cutover_snapshot"]
-    if snap is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", str(snap)):
-        raise ValueError(f"Invalid cutover_snapshot ISO-8601 UTC timestamp: {snap!r}")
+    if snap is not None:
+        parse_utc_timestamp(snap, label="cutover_snapshot")
+    if defaults["badge_mode"] == "post_cutover" and not snap:
+        raise ValueError(
+            "badge_mode='post_cutover' requires 'cutover_snapshot' to be set to a recorded UTC timestamp."
+        )
     return defaults
 
 
@@ -670,11 +736,13 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     cfg = load_config(args.config)
     badge_label = args.badge_label or cfg["badge_label"]
     cutover_snapshot = args.cutover_snapshot or cfg["cutover_snapshot"]
-    if cutover_snapshot is not None and not re.fullmatch(
-        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", str(cutover_snapshot)
-    ):
-        raise ValueError(f"Invalid --cutover-snapshot timestamp: {cutover_snapshot!r}")
+    if cutover_snapshot is not None:
+        parse_utc_timestamp(cutover_snapshot, label="--cutover-snapshot")
     badge_mode = cfg["badge_mode"]
+    if badge_mode == "post_cutover" and not cutover_snapshot:
+        raise ValueError(
+            "badge_mode='post_cutover' requires a pinned cutover_snapshot."
+        )
     post_cutover_badge_label = cfg.get("post_cutover_badge_label")
     post_cutover_label = cfg["post_cutover_label"]
 
@@ -687,6 +755,8 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     summary = summarize_releases(raw_releases, repo=args.repo, now=now)
     history_path = args.out_dir / "history.jsonl"
     existing_history = load_history(history_path)
+    # Verify the pinned cutover snapshot is already recorded and unique BEFORE merging new_entry.
+    baseline_entry = find_cutover_baseline(existing_history, cutover_snapshot)
     updated_history = merge_history(
         existing_history,
         build_history_entry(summary),
@@ -694,10 +764,9 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
         pinned_snapshot=cutover_snapshot,
     )
 
-    baseline_entry = find_cutover_baseline(updated_history, cutover_snapshot)
-
     # Render everything in memory before writing any file.
-    if baseline_entry is not None and badge_mode == "post_cutover":
+    if badge_mode == "post_cutover":
+        assert baseline_entry is not None
         _, badge_count = compute_post_cutover_deltas(summary, baseline_entry)
         eff_badge_label = (
             args.badge_label

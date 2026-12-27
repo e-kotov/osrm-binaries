@@ -1,7 +1,7 @@
 {
   "badge_label": "downloads incl. CI",
   "badge_mode": "total",
-  "cutover_snapshot": null,
+  "cutover_snapshot": "2026-12-27T13:51:11Z",
   "post_cutover_badge_label": null,
   "post_cutover_label": "routine CI uses mirror"
 }

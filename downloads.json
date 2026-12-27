@@ -1,0 +1,304 @@
+{
+  "schema": 1,
+  "snapshot_at": "2026-12-27T11:07:24Z",
+  "repo": "e-kotov/osrm-binaries",
+  "release_count": 19,
+  "total_binary_downloads": 7898,
+  "total_checksum_downloads": 1378,
+  "total_all_downloads": 9276,
+  "platform_totals": {
+    "linux-x64": 2978,
+    "win32-x64": 2365,
+    "darwin-arm64": 1320,
+    "linux-arm64": 674,
+    "darwin-x64": 561,
+    "other": 0
+  },
+  "releases": [
+    {
+      "tag": "v26.11.0",
+      "published_at": "2026-11-03T07:31:40Z",
+      "binary_downloads": 803,
+      "checksum_downloads": 129,
+      "all_downloads": 932,
+      "platforms": {
+        "linux-x64": 319,
+        "win32-x64": 340,
+        "darwin-arm64": 96,
+        "linux-arm64": 24,
+        "darwin-x64": 24,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.10.0",
+      "published_at": "2026-10-04T09:03:53Z",
+      "binary_downloads": 450,
+      "checksum_downloads": 95,
+      "all_downloads": 545,
+      "platforms": {
+        "linux-x64": 128,
+        "win32-x64": 240,
+        "darwin-arm64": 44,
+        "linux-arm64": 21,
+        "darwin-x64": 17,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.9.0",
+      "published_at": "2026-09-02T05:51:11Z",
+      "binary_downloads": 464,
+      "checksum_downloads": 86,
+      "all_downloads": 550,
+      "platforms": {
+        "linux-x64": 135,
+        "win32-x64": 208,
+        "darwin-arm64": 71,
+        "linux-arm64": 27,
+        "darwin-x64": 23,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.8.0",
+      "published_at": "2026-08-02T05:14:29Z",
+      "binary_downloads": 517,
+      "checksum_downloads": 63,
+      "all_downloads": 580,
+      "platforms": {
+        "linux-x64": 106,
+        "win32-x64": 301,
+        "darwin-arm64": 54,
+        "linux-arm64": 27,
+        "darwin-x64": 29,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.7.3",
+      "published_at": "2026-07-10T16:57:59Z",
+      "binary_downloads": 758,
+      "checksum_downloads": 75,
+      "all_downloads": 833,
+      "platforms": {
+        "linux-x64": 354,
+        "win32-x64": 201,
+        "darwin-arm64": 104,
+        "linux-arm64": 63,
+        "darwin-x64": 36,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.7.2",
+      "published_at": "2026-07-10T15:42:29Z",
+      "binary_downloads": 326,
+      "checksum_downloads": 47,
+      "all_downloads": 373,
+      "platforms": {
+        "linux-x64": 131,
+        "win32-x64": 66,
+        "darwin-arm64": 65,
+        "linux-arm64": 34,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.7.1",
+      "published_at": "2026-07-10T15:31:26Z",
+      "binary_downloads": 320,
+      "checksum_downloads": 47,
+      "all_downloads": 367,
+      "platforms": {
+        "linux-x64": 130,
+        "win32-x64": 63,
+        "darwin-arm64": 65,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.7.0",
+      "published_at": "2026-07-10T15:02:02Z",
+      "binary_downloads": 325,
+      "checksum_downloads": 48,
+      "all_downloads": 373,
+      "platforms": {
+        "linux-x64": 132,
+        "win32-x64": 65,
+        "darwin-arm64": 66,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.6.5",
+      "published_at": "2026-07-10T14:13:44Z",
+      "binary_downloads": 325,
+      "checksum_downloads": 54,
+      "all_downloads": 379,
+      "platforms": {
+        "linux-x64": 130,
+        "win32-x64": 68,
+        "darwin-arm64": 65,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.6.4",
+      "published_at": "2026-07-10T14:03:27Z",
+      "binary_downloads": 306,
+      "checksum_downloads": 54,
+      "all_downloads": 360,
+      "platforms": {
+        "linux-x64": 120,
+        "win32-x64": 59,
+        "darwin-arm64": 65,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.6.3",
+      "published_at": "2026-07-10T13:48:17Z",
+      "binary_downloads": 277,
+      "checksum_downloads": 56,
+      "all_downloads": 333,
+      "platforms": {
+        "linux-x64": 91,
+        "win32-x64": 59,
+        "darwin-arm64": 65,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.6.2",
+      "published_at": "2026-07-10T13:36:17Z",
+      "binary_downloads": 254,
+      "checksum_downloads": 57,
+      "all_downloads": 311,
+      "platforms": {
+        "linux-x64": 73,
+        "win32-x64": 54,
+        "darwin-arm64": 65,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.6.1",
+      "published_at": "2026-07-10T13:23:27Z",
+      "binary_downloads": 250,
+      "checksum_downloads": 58,
+      "all_downloads": 308,
+      "platforms": {
+        "linux-x64": 69,
+        "win32-x64": 53,
+        "darwin-arm64": 66,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.6.0",
+      "published_at": "2026-07-10T09:38:44Z",
+      "binary_downloads": 208,
+      "checksum_downloads": 50,
+      "all_downloads": 258,
+      "platforms": {
+        "linux-x64": 67,
+        "win32-x64": 46,
+        "darwin-arm64": 33,
+        "linux-arm64": 32,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.5.0",
+      "published_at": "2026-07-10T06:55:26Z",
+      "binary_downloads": 894,
+      "checksum_downloads": 110,
+      "all_downloads": 1004,
+      "platforms": {
+        "linux-x64": 423,
+        "win32-x64": 222,
+        "darwin-arm64": 141,
+        "linux-arm64": 78,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.4.1",
+      "published_at": "2026-07-09T15:15:52Z",
+      "binary_downloads": 276,
+      "checksum_downloads": 73,
+      "all_downloads": 349,
+      "platforms": {
+        "linux-x64": 93,
+        "win32-x64": 50,
+        "darwin-arm64": 68,
+        "linux-arm64": 35,
+        "darwin-x64": 30,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v26.4.0",
+      "published_at": "2026-07-09T06:34:34Z",
+      "binary_downloads": 240,
+      "checksum_downloads": 65,
+      "all_downloads": 305,
+      "platforms": {
+        "linux-x64": 71,
+        "win32-x64": 43,
+        "darwin-arm64": 63,
+        "linux-arm64": 32,
+        "darwin-x64": 31,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v6.0.0",
+      "published_at": "2026-07-08T22:38:28Z",
+      "binary_downloads": 297,
+      "checksum_downloads": 106,
+      "all_downloads": 403,
+      "platforms": {
+        "linux-x64": 97,
+        "win32-x64": 61,
+        "darwin-arm64": 68,
+        "linux-arm64": 37,
+        "darwin-x64": 34,
+        "other": 0
+      }
+    },
+    {
+      "tag": "v5.27.1",
+      "published_at": "2026-07-08T17:29:10Z",
+      "binary_downloads": 608,
+      "checksum_downloads": 105,
+      "all_downloads": 713,
+      "platforms": {
+        "linux-x64": 309,
+        "win32-x64": 166,
+        "darwin-arm64": 56,
+        "linux-arm64": 40,
+        "darwin-x64": 37,
+        "other": 0
+      }
+    }
+  ]
+}

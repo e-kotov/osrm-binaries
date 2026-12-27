@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Unit tests for update_download_stats.py."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import update_download_stats as uds  # noqa: E402
+
+
+def make_release(
+    tag: str,
+    assets: list[tuple[str, int]],
+    *,
+    draft: bool = False,
+    prerelease: bool = False,
+    published_at: str = "2026-11-03T07:31:40Z",
+) -> dict:
+    return {
+        "tag_name": tag,
+        "draft": draft,
+        "prerelease": prerelease,
+        "published_at": published_at,
+        "assets": [{"name": name, "download_count": count} for name, count in assets],
+    }
+
+
+class TestUpdateDownloadStats(unittest.TestCase):
+    def test_empty_release_list_refuses_to_overwrite(self) -> None:
+        with self.assertRaises(ValueError):
+            uds.summarize_releases([], repo="e-kotov/osrm-binaries")
+
+    def test_prereleases_and_drafts_are_excluded(self) -> None:
+        raw = [
+            make_release("v26.11.0", [("osrm-v26.11.0-linux-x64-Release.tar.gz", 10), ("checksums.txt", 3)]),
+            make_release("v26.12.0-rc.1", [("osrm-v26.12.0-rc.1-linux-x64-Release.tar.gz", 99)], prerelease=True),
+            make_release("v26.12.0", [("osrm-v26.12.0-linux-x64-Release.tar.gz", 88)], draft=True),
+        ]
+        summary = uds.summarize_releases(raw, repo="e-kotov/osrm-binaries")
+        self.assertEqual(summary["release_count"], 1)
+        self.assertEqual(summary["total_binary_downloads"], 10)
+        self.assertEqual(summary["total_checksum_downloads"], 3)
+        self.assertEqual(summary["assets_by_tag"]["v26.11.0"]["checksums.txt"], 3)
+
+    def test_unknown_asset_extension_fails(self) -> None:
+        raw = [make_release("v26.12.0", [("osrm-v26.12.0-linux-x64-Release.tar.zst", 5)])]
+        with self.assertRaises(ValueError):
+            uds.summarize_releases(raw, repo="e-kotov/osrm-binaries")
+
+    def test_decrease_refuses_unless_allowed(self) -> None:
+        existing = [{"snapshot_at": "2026-12-20T02:17:00Z", "total_binary_downloads": 100}]
+        lower = {"snapshot_at": "2026-12-27T02:17:00Z", "total_binary_downloads": 95}
+        with self.assertRaises(ValueError):
+            uds.merge_history(existing, lower, allow_decrease=False)
+        merged = uds.merge_history(existing, lower, allow_decrease=True)
+        self.assertEqual(len(merged), 2)
+
+    def test_per_asset_decrease_hidden_by_higher_total_refuses(self) -> None:
+        existing = [
+            {
+                "snapshot_at": "2026-12-20T02:17:00Z",
+                "total_binary_downloads": 100,
+                "assets_by_tag": {
+                    "v26.11.0": {
+                        "osrm-v26.11.0-linux-x64-Release.tar.gz": 60,
+                        "osrm-v26.11.0-win32-x64-Release.tar.gz": 40,
+                    }
+                },
+            }
+        ]
+        hidden_drop = {
+            "snapshot_at": "2026-12-27T02:17:00Z",
+            "total_binary_downloads": 110,
+            "assets_by_tag": {
+                "v26.11.0": {
+                    "osrm-v26.11.0-linux-x64-Release.tar.gz": 75,
+                    "osrm-v26.11.0-win32-x64-Release.tar.gz": 35,
+                }
+            },
+        }
+        with self.assertRaises(ValueError):
+            uds.merge_history(existing, hidden_drop, allow_decrease=False)
+        merged = uds.merge_history(existing, hidden_drop, allow_decrease=True)
+        self.assertEqual(len(merged), 2)
+
+    def test_same_day_rerun_replaces_instead_of_duplicating(self) -> None:
+        existing = [
+            {"snapshot_at": "2026-12-20T02:17:00Z", "total_binary_downloads": 100},
+            {"snapshot_at": "2026-12-27T02:17:00Z", "total_binary_downloads": 120},
+        ]
+        rerun = {"snapshot_at": "2026-12-27T11:30:00Z", "total_binary_downloads": 125}
+        merged = uds.merge_history(existing, rerun)
+        self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[-1]["total_binary_downloads"], 125)
+
+    def test_nice_axis_max_small_and_large_values(self) -> None:
+        for val in [0, 1, 2, 3, 4, 5, 9, 10, 17, 99, 250, 2978, 199999]:
+            axis_max, ticks = uds.nice_axis_max(val)
+            self.assertGreaterEqual(axis_max, val)
+            self.assertEqual(ticks[0], 0)
+            self.assertEqual(ticks[-1], axis_max)
+
+    def test_badge_formatting_boundaries(self) -> None:
+        self.assertEqual(uds.format_badge_count(0), "0")
+        self.assertEqual(uds.format_badge_count(4), "4")
+        self.assertEqual(uds.format_badge_count(7895), "7,895")
+        self.assertEqual(uds.format_badge_count(12345), "12.3k")
+        self.assertEqual(uds.format_badge_count(999949), "999.9k")
+        self.assertEqual(uds.format_badge_count(999950), "1.0M")
+
+    def test_end_to_end_cli_writes_valid_badge_and_platform_charts(self) -> None:
+        raw = [
+            make_release(
+                "v26.11.0",
+                [
+                    ("osrm-v26.11.0-linux-x64-Release.tar.gz", 3),
+                    ("osrm-v26.11.0-win32-x64-Release.tar.gz", 1),
+                    ("checksums.txt", 2),
+                ],
+            )
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            inp = tmp_path / "releases.json"
+            out = tmp_path / "stats"
+            inp.write_text(json.dumps(raw), encoding="utf-8")
+
+            rc = uds.main(["--input-json", str(inp), "--out-dir", str(out)])
+            self.assertEqual(rc, 0)
+
+            for svg_name in (
+                "downloads-badge.svg",
+                "downloads-by-platform-light.svg",
+                "downloads-by-platform-dark.svg",
+            ):
+                svg_text = (out / svg_name).read_text(encoding="utf-8")
+                ET.fromstring(svg_text)
+
+            self.assertIn(">4<", (out / "downloads-badge.svg").read_text(encoding="utf-8"))
+            self.assertIn("includes automated CI runs", (out / "downloads-by-platform-light.svg").read_text(encoding="utf-8"))
+
+            # Verify cutover split-bar mode with a prior baseline snapshot
+            hist_path = out / "history.jsonl"
+            baseline = json.loads(hist_path.read_text(encoding="utf-8").splitlines()[0])
+            baseline["snapshot_at"] = "2027-01-03T02:17:00Z"
+            hist_path.write_text(json.dumps(baseline) + "\n", encoding="utf-8")
+
+            raw[0]["assets"][0]["download_count"] = 13  # +10 on linux-x64
+            raw[0]["assets"][1]["download_count"] = 6   # +5 on win32-x64
+            inp.write_text(json.dumps(raw), encoding="utf-8")
+
+            cfg = tmp_path / "stats_config.json"
+            cfg.write_text(
+                json.dumps(
+                    {
+                        "badge_label": "downloads incl. CI",
+                        "badge_mode": "post_cutover",
+                        "cutover_date": "2027-01-03",
+                        "post_cutover_label": "excl. osrm.backend CI",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rc2 = uds.main(["--input-json", str(inp), "--out-dir", str(out), "--config", str(cfg)])
+            self.assertEqual(rc2, 0)
+
+            badge_after = (out / "downloads-badge.svg").read_text(encoding="utf-8")
+            ET.fromstring(badge_after)
+            self.assertIn("downloads since 2027-01-03", badge_after)
+            self.assertIn(">15<", badge_after)
+
+            chart_after = (out / "downloads-by-platform-light.svg").read_text(encoding="utf-8")
+            ET.fromstring(chart_after)
+            self.assertIn("+15 since 2027-01-03", chart_after)
+            self.assertIn("Pre-2027-01-03 baseline (incl. CI)", chart_after)
+            self.assertIn("+10", chart_after)
+            self.assertIn("+5", chart_after)
+
+
+if __name__ == "__main__":
+    unittest.main()

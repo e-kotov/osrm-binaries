@@ -1,0 +1,86 @@
+name: Update Download Stats
+
+run-name: Update release download stats
+
+on:
+  schedule:
+    - cron: '17 2 * * 0' # weekly on Sundays at 02:17 UTC
+  workflow_dispatch:
+    inputs:
+      allow_decrease:
+        description: 'Allow asset download counts to decrease vs last snapshot'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: download-stats
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update-stats:
+    name: Update badge, platform plot, and weekly snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Prepare orphan stats branch checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin stats >/dev/null 2>&1; then
+            git fetch --depth=1 origin stats:refs/remotes/origin/stats
+            git worktree add -B stats stats-worktree origin/stats
+            if [[ ! -f stats-worktree/history.jsonl ]]; then
+              echo "ERROR: origin/stats exists but stats-worktree/history.jsonl is missing." >&2
+              exit 1
+            fi
+          else
+            rc=$?
+            if [[ $rc -ne 2 ]]; then
+              echo "ERROR: git ls-remote failed with exit code ${rc}." >&2
+              exit "$rc"
+            fi
+            git worktree add --orphan -b stats stats-worktree
+          fi
+
+      - name: Generate badge, platform charts, and append snapshot
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          extra_args=()
+          if [[ "${{ inputs.allow_decrease }}" == "true" ]]; then
+            extra_args+=(--allow-decrease)
+          fi
+          python3 -B .github/scripts/update_download_stats.py \
+            --repo "${GITHUB_REPOSITORY}" \
+            --config .github/scripts/stats_config.json \
+            --out-dir stats-worktree \
+            "${extra_args[@]}"
+
+      - name: Commit and push stats branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd stats-worktree
+          git add \
+            downloads-badge.svg \
+            downloads-by-platform-light.svg \
+            downloads-by-platform-dark.svg \
+            downloads.json \
+            history.jsonl
+          if git diff --cached --quiet; then
+            echo "No stats changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "stats: update download snapshot ($(date -u +%Y-%m-%d))"
+          git push origin stats

@@ -87,7 +87,7 @@ jobs:
           Write-Host "Pinned vcpkg commit: $env:VCPKG_COMMIT"
 
       - name: Checkout upstream OSRM
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: "Project-OSRM/osrm-backend"
           ref: ${{ inputs.version_tag }}
@@ -219,7 +219,7 @@ jobs:
 
       - name: Restore vcpkg binary cache
         if: matrix.use_vcpkg_binary_cache == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.VCPKG_BINARY_CACHE_DIR }}
           key: windows-vcpkg-binary-${{ steps.vcpkg-cache-key.outputs.vcpkg_head }}-${{ steps.vcpkg-cache-key.outputs.lua_port_commit }}-${{ steps.vcpkg-cache-key.outputs.manifest_hash }}-${{ steps.vcpkg-cache-key.outputs.triplet }}-osrm-deps-v3
@@ -476,7 +476,7 @@ jobs:
 
       - name: Upload timing summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-speed-timing-${{ inputs.version_tag }}-${{ matrix.variant }}
           path: timings/${{ matrix.variant }}.md
